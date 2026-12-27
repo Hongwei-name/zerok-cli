@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Hongwei-name/zerok-cli/internal/buildinfo"
 )
 
 func executeForTest(t *testing.T, args ...string) (int, string, string) {
@@ -137,9 +139,53 @@ func TestExecuteRootHelpListsTemplateDescriptions(t *testing.T) {
 		"Java 17 Maven 单工程基线",
 		"monorepo-fullstack",
 		"前后端分离的 monorepo 基线",
+		"update",
+		"检查并更新到最新正式版",
 	} {
 		if !strings.Contains(stdout, fragment) {
 			t.Errorf("root help does not contain %q: %q", fragment, stdout)
 		}
+	}
+}
+
+func TestExecuteVersionReportsBuildVersion(t *testing.T) {
+	exitCode, stdout, stderr := executeForTest(t, "--version")
+	if exitCode != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr = %q", exitCode, stderr)
+	}
+	if stderr != "" {
+		t.Errorf("stderr = %q, want empty", stderr)
+	}
+	expected := "zerok version " + buildinfo.Version + "\n"
+	if stdout != expected {
+		t.Errorf("version output = %q, want %q", stdout, expected)
+	}
+}
+
+func TestExecuteUpdateRejectsInsecureAPIURL(t *testing.T) {
+	t.Setenv("GH_TOKEN", "unused-primary")
+	t.Setenv("GITHUB_TOKEN", "unused-fallback")
+	t.Setenv("ZEROK_UPDATE_API_URL", "http://127.0.0.1:1")
+	exitCode, stdout, stderr := executeForTest(t, "update")
+	if exitCode != 1 {
+		t.Fatalf("exit code = %d, want 1", exitCode)
+	}
+	if stdout != "" {
+		t.Errorf("stdout = %q, want empty", stdout)
+	}
+	if !strings.Contains(stderr, "HTTPS") {
+		t.Errorf("stderr does not explain the HTTPS requirement: %q", stderr)
+	}
+}
+
+func TestUpdateTokenPrefersGHToken(t *testing.T) {
+	t.Setenv("GH_TOKEN", "primary-value")
+	t.Setenv("GITHUB_TOKEN", "fallback-value")
+	if token := updateToken(); token != "primary-value" {
+		t.Errorf("updateToken() = %q, want %q", token, "primary-value")
+	}
+	t.Setenv("GH_TOKEN", "   ")
+	if token := updateToken(); token != "fallback-value" {
+		t.Errorf("updateToken() fallback = %q, want %q", token, "fallback-value")
 	}
 }

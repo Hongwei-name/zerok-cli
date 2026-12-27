@@ -9,12 +9,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Hongwei-name/zerok-cli/internal/buildinfo"
 	"github.com/Hongwei-name/zerok-cli/internal/scaffold"
 	"github.com/Hongwei-name/zerok-cli/templates"
 	"github.com/spf13/cobra"
 )
 
-const operationTimeout = 30 * time.Second
+const operationTimeout = 3 * time.Minute
 
 // NewRootCommand builds the command tree with an explicit template catalog.
 func NewRootCommand(catalog *scaffold.Catalog) (*cobra.Command, error) {
@@ -25,11 +26,13 @@ func NewRootCommand(catalog *scaffold.Catalog) (*cobra.Command, error) {
 		Use:           "zerok",
 		Short:         "按自定义规范生成项目骨架",
 		Long:          rootDescription(catalog),
+		Version:       buildinfo.Version,
 		Args:          cobra.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
 	root.AddCommand(newNewCommand(catalog))
+	root.AddCommand(newUpdateCommand())
 	return root, nil
 }
 
