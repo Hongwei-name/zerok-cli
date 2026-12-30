@@ -43,12 +43,16 @@ var (
 	platformPattern   = regexp.MustCompile(`^[a-z0-9]+$`)
 )
 
+// ProgressFunc reports download progress in bytes. Total is -1 when unknown.
+type ProgressFunc func(downloaded int64, total int64)
+
 // Request controls a single update check and installation attempt.
 type Request struct {
 	CurrentVersion string
 	Repository     string
 	APIBaseURL     string
 	Token          string
+	OnProgress     ProgressFunc
 }
 
 // Result describes the release that was found and whether this process installed it.
@@ -127,6 +131,7 @@ func Run(ctx context.Context, request Request) (result Result, err error) {
 		checksumAsset,
 		&checksumContent,
 		maxChecksumBytes,
+		nil,
 	); err != nil {
 		return Result{}, err
 	}
@@ -156,6 +161,7 @@ func Run(ctx context.Context, request Request) (result Result, err error) {
 		filepath.Dir(targetPath),
 		targetInfo.Mode().Perm(),
 		expectedChecksum,
+		request.OnProgress,
 	)
 	if err != nil {
 		return Result{}, err
@@ -263,6 +269,27 @@ func fetchLatestRelease(
 	return release, nil
 }
 
+type progressReader struct {
+	reader     io.Reader
+	total      int64
+	downloaded int64
+	lastReport time.Time
+	onProgress ProgressFunc
+}
+
+func (p *progressReader) Read(b []byte) (int, error) {
+	n, err := p.reader.Read(b)
+	if n > 0 {
+		p.downloaded += int64(n)
+		now := time.Now()
+		if p.onProgress != nil && (err == io.EOF || p.downloaded == p.total || now.Sub(p.lastReport) >= 80*time.Millisecond) {
+			p.lastReport = now
+			p.onProgress(p.downloaded, p.total)
+		}
+	}
+	return n, err
+}
+
 func downloadAssetTo(
 	ctx context.Context,
 	client *http.Client,
@@ -273,6 +300,7 @@ func downloadAssetTo(
 	asset releaseAsset,
 	destination io.Writer,
 	limit int64,
+	onProgress ProgressFunc,
 ) error {
 	if asset.ID <= 0 || asset.Size <= 0 || asset.Size > limit {
 		return fmt.Errorf("Release 资源 %s 的大小或标识无效", asset.Name)
@@ -301,7 +329,15 @@ func downloadAssetTo(
 		}
 		return statusErr
 	}
-	written, copyErr := io.Copy(destination, io.LimitReader(response.Body, limit+1))
+	var source io.Reader = io.LimitReader(response.Body, limit+1)
+	if onProgress != nil {
+		source = &progressReader{
+			reader:     source,
+			total:      asset.Size,
+			onProgress: onProgress,
+		}
+	}
+	written, copyErr := io.Copy(destination, source)
 	closeErr := response.Body.Close()
 	if copyErr != nil {
 		copyErr = fmt.Errorf("下载 Release 资源 %s 失败: %w", asset.Name, copyErr)
@@ -333,6 +369,7 @@ func downloadCandidate(
 	directory string,
 	mode fs.FileMode,
 	expectedChecksum string,
+	onProgress ProgressFunc,
 ) (candidatePath string, err error) {
 	candidate, err := os.CreateTemp(directory, ".zerok-update-*")
 	if err != nil {
@@ -359,6 +396,7 @@ func downloadCandidate(
 		asset,
 		io.MultiWriter(candidate, hasher),
 		maxBinaryBytes,
+		onProgress,
 	)
 	if downloadErr != nil {
 		if closeErr := candidate.Close(); closeErr != nil {
