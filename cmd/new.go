@@ -67,6 +67,8 @@ func createProject(cmd *cobra.Command, catalog *scaffold.Catalog, projectName st
 		ProjectName: projectName,
 		Destination: destination,
 		GroupID:     groupID,
+		JavaVersion: javaVersion,
+		Frontend:    frontend,
 	})
 	if err != nil {
 		return err
@@ -78,6 +80,12 @@ func createProject(cmd *cobra.Command, catalog *scaffold.Catalog, projectName st
 	)
 	if err != nil {
 		return fmt.Errorf("输出创建结果失败: %w", err)
+	}
+	if templateID == templates.MonorepoFullstackID && frontend != "" {
+		_, err = fmt.Fprintf(cmd.OutOrStdout(), "提示：当前前端框架 %s 仍生成静态 Node 基线，运行需 Node 18+。\n", frontend)
+		if err != nil {
+			return fmt.Errorf("输出提示信息失败: %w", err)
+		}
 	}
 	return nil
 }

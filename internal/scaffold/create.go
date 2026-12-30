@@ -21,6 +21,8 @@ const (
 	maxProjectNameLength             = 64
 	templateFileSuffix               = ".tpl"
 	defaultGroupID                   = "com.zerok"
+	defaultJavaVersion               = "17"
+	defaultFrontend                  = "vue-ts"
 	groupPathPlaceholder             = "__group_path__"
 )
 
@@ -30,6 +32,17 @@ var (
 	windowsReservedNamePattern = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$`)
 	nonSlugPattern             = regexp.MustCompile(`[^a-z0-9]+`)
 	utf8BOM                    = []byte{0xEF, 0xBB, 0xBF}
+	supportedJavaVersions      = map[string]struct{}{
+		"17": {},
+		"21": {},
+		"25": {},
+	}
+	supportedFrontends = map[string]struct{}{
+		"vue-ts":   {},
+		"vue":      {},
+		"react-ts": {},
+		"uniapp":   {},
+	}
 )
 
 type outputKind uint8
@@ -44,6 +57,8 @@ type renderData struct {
 	ProjectSlug string
 	GroupID     string
 	GroupPath   string
+	JavaVersion string
+	Frontend    string
 }
 
 type outputEntry struct {
@@ -59,6 +74,8 @@ type Request struct {
 	ProjectName string
 	Destination string
 	GroupID     string
+	JavaVersion string
+	Frontend    string
 }
 
 // Result reports the created project path and the template that produced it.
@@ -91,7 +108,7 @@ func (catalog *Catalog) Create(ctx context.Context, request Request) (result Res
 	if err := ensureTargetAvailable(ctx, targetPath); err != nil {
 		return Result{}, err
 	}
-	data, err := buildRenderData(request.ProjectName, request.GroupID)
+	data, err := buildRenderData(request.ProjectName, request.GroupID, request.JavaVersion, request.Frontend)
 	if err != nil {
 		return Result{}, err
 	}
@@ -179,7 +196,7 @@ func ensureTargetAvailable(ctx context.Context, targetPath string) error {
 	return nil
 }
 
-func buildRenderData(projectName string, rawGroupID string) (renderData, error) {
+func buildRenderData(projectName string, rawGroupID string, rawJavaVersion string, rawFrontend string) (renderData, error) {
 	slug := nonSlugPattern.ReplaceAllString(strings.ToLower(projectName), "-")
 	slug = strings.Trim(slug, "-")
 	if slug == "" {
@@ -189,14 +206,23 @@ func buildRenderData(projectName string, rawGroupID string) (renderData, error) 
 	if err != nil {
 		return renderData{}, err
 	}
+	javaVersion, err := normalizeJavaVersion(rawJavaVersion)
+	if err != nil {
+		return renderData{}, err
+	}
+	frontend, err := normalizeFrontend(rawFrontend)
+	if err != nil {
+		return renderData{}, err
+	}
 	return renderData{
 		ProjectName: projectName,
 		ProjectSlug: slug,
 		GroupID:     groupID,
 		GroupPath:   strings.ReplaceAll(groupID, ".", "/"),
+		JavaVersion: javaVersion,
+		Frontend:    frontend,
 	}, nil
 }
-
 func normalizeGroupID(rawGroupID string) (string, error) {
 	groupID := strings.TrimSpace(rawGroupID)
 	if groupID == "" {
@@ -206,6 +232,28 @@ func normalizeGroupID(rawGroupID string) (string, error) {
 		return "", fmt.Errorf("GroupID %q 不合法，需为全小写字母和数字并以 . 分隔（如 com.zerok）", groupID)
 	}
 	return groupID, nil
+}
+
+func normalizeJavaVersion(rawJavaVersion string) (string, error) {
+	version := strings.TrimSpace(rawJavaVersion)
+	if version == "" {
+		return defaultJavaVersion, nil
+	}
+	if _, ok := supportedJavaVersions[version]; !ok {
+		return "", fmt.Errorf("不支持的 Java 版本 %q，可选值：17、21、25", version)
+	}
+	return version, nil
+}
+
+func normalizeFrontend(rawFrontend string) (string, error) {
+	frontend := strings.TrimSpace(rawFrontend)
+	if frontend == "" {
+		return defaultFrontend, nil
+	}
+	if _, ok := supportedFrontends[frontend]; !ok {
+		return "", fmt.Errorf("不支持的前端框架 %q，可选值：vue-ts、vue、react-ts、uniapp", frontend)
+	}
+	return frontend, nil
 }
 
 func buildPlan(ctx context.Context, files fs.FS, data renderData) ([]outputEntry, error) {

@@ -10,7 +10,7 @@
     <name>{{ .ProjectName }} Backend</name>
 
     <properties>
-        <maven.compiler.release>17</maven.compiler.release>
+        <maven.compiler.release>{{.JavaVersion}}</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
