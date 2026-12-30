@@ -120,6 +120,7 @@ func TestExecuteNewHelpListsFlagsAndTemplates(t *testing.T) {
 		"--group-id",
 		"maven-custom",
 		"monorepo-fullstack",
+		"springboot-custom",
 	} {
 		if !strings.Contains(stdout, fragment) {
 			t.Errorf("help output does not contain %q: %q", fragment, stdout)

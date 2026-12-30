@@ -25,7 +25,7 @@ zerok（CLI 脚手架工具）
 - `--type` 选择模板，`--output` 指定已存在的父目录，默认写入当前目录；
 - 模板文件以 `.tpl` 结尾时使用 `{{ .ProjectName }}`、`{{ .ProjectSlug }}`、`{{ .GroupID }}`、`{{ .GroupPath }}` 渲染并移除后缀；路径中的 `__group_path__` 会替换为 GroupID 对应的目录，其余文件原样写入；
 - 项目名、模板路径、输出路径冲突会在渲染阶段校验；目标已存在时拒绝覆盖，写入失败时清理本次创建的目标目录；
-- 内置 `maven-custom` 与 `monorepo-fullstack` 两套可实际构建运行的基线模板；
+- 内置 `maven-custom`、`monorepo-fullstack` 与 `springboot-custom` 三套可实际构建运行的基线模板；
 - 核心生成能力位于 `internal/scaffold`，不依赖 Cobra；模板资产通过 `embed` 编译，由 `templates` 注册；
 - `zerok --version` 显示构建版本，`zerok update` 从 GitHub Releases 检查并安装最新正式版；
 - 核心更新能力位于 `internal/updater`，下载后先校验 SHA-256，再安全替换当前可执行文件。
@@ -68,6 +68,19 @@ java -jar target\order-center.jar
 `README.md` 给出完整构建、启动方式和 `BACKEND_PORT`、`BACKEND_URL`、
 `FRONTEND_HOST`、`FRONTEND_PORT` 环境变量说明。它们是独立于生成器核心的可替换基线，
 可直接修改 `templates/monorepo-fullstack` 下的资产来适配具体技术栈。
+
+### springboot-custom
+
+使用 Spring Boot 4.2.1、Java 17 与 Maven，预置 Spring Web MVC、Validation 和 Lombok，
+通过 `--group-id` 设置 GroupID 及 Java 包路径。仅生成主源码与 `application.yml`，
+不包含 `.mvn`、`.maven`、Maven Wrapper 或测试目录。
+
+```powershell
+.\bin\zerok.exe new order-center -t springboot-custom -g com.myteam.order -o D:\projects
+cd D:\projects\order-center
+mvn clean package
+java -jar target\order-center.jar
+```
 
 ## 版本与自更新
 

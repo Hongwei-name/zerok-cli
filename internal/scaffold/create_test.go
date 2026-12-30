@@ -191,6 +191,48 @@ func TestCatalogCreateMonorepoFullstackProject(t *testing.T) {
 	assertFileContains(t, result.Path, "README.md", "java -jar backend/target/order-center-backend.jar")
 }
 
+func TestCatalogCreateSpringBootCustomProject(t *testing.T) {
+	catalog := newBuiltinCatalog(t)
+	result, err := catalog.Create(context.Background(), scaffold.Request{
+		TemplateID:  templates.SpringBootCustomID,
+		ProjectName: "Order.Center",
+		Destination: t.TempDir(),
+		GroupID:     "org.example.team",
+	})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	expectedPaths := []string{
+		".gitignore",
+		"AGENTS.md",
+		"README.md",
+		"pom.xml",
+		"src/main/java/org/example/team/Application.java",
+		"src/main/resources/application.yml",
+	}
+	actualPaths := collectGeneratedPaths(t, result.Path)
+	if !slices.Equal(actualPaths, expectedPaths) {
+		t.Fatalf("generated files = %v, want %v", actualPaths, expectedPaths)
+	}
+	assertFileContains(t, result.Path, "pom.xml",
+		"<groupId>org.example.team</groupId>",
+		"<artifactId>order-center</artifactId>",
+		"<version>4.2.1</version>",
+		"<java.version>17</java.version>",
+		"<artifactId>spring-boot-starter-webmvc</artifactId>",
+		"<artifactId>spring-boot-starter-validation</artifactId>",
+		"<artifactId>lombok</artifactId>",
+		"<finalName>order-center</finalName>",
+	)
+	assertFileContains(t, result.Path, "src/main/java/org/example/team/Application.java",
+		"package org.example.team;",
+		"@SpringBootApplication",
+		"SpringApplication.run(Application.class, args);",
+	)
+	assertFileContains(t, result.Path, "src/main/resources/application.yml", "name: order-center", "port: 8080")
+	assertFileContains(t, result.Path, "AGENTS.md", "https://nav.chwmwh.cn/AGENTS.md")
+}
+
 func TestCatalogCreateRejectsExistingTarget(t *testing.T) {
 	catalog := newBuiltinCatalog(t)
 	destination := t.TempDir()
@@ -320,11 +362,13 @@ func TestNewCatalogRejectsDuplicateDefinitions(t *testing.T) {
 func TestCatalogTemplatesListsBuiltinsInOrder(t *testing.T) {
 	catalog := newBuiltinCatalog(t)
 	templateInfos := catalog.Templates()
-	if len(templateInfos) != 2 {
-		t.Fatalf("template count = %d, want 2", len(templateInfos))
+	if len(templateInfos) != 3 {
+		t.Fatalf("template count = %d, want 3", len(templateInfos))
 	}
-	if templateInfos[0].ID != templates.MavenCustomID || templateInfos[1].ID != templates.MonorepoFullstackID {
-		t.Errorf("template order = %q, %q", templateInfos[0].ID, templateInfos[1].ID)
+	if templateInfos[0].ID != templates.MavenCustomID ||
+		templateInfos[1].ID != templates.MonorepoFullstackID ||
+		templateInfos[2].ID != templates.SpringBootCustomID {
+		t.Errorf("template order = %q, %q, %q", templateInfos[0].ID, templateInfos[1].ID, templateInfos[2].ID)
 	}
 	for _, templateInfo := range templateInfos {
 		if strings.TrimSpace(templateInfo.Summary) == "" {
