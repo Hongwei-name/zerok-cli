@@ -1,4 +1,4 @@
-package com.example;
+package {{ .GroupID }};
 
 public final class Application {
     private Application() {

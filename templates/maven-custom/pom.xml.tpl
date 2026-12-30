@@ -4,7 +4,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.example</groupId>
+    <groupId>{{ .GroupID }}</groupId>
     <artifactId>{{ .ProjectSlug }}</artifactId>
     <version>1.0.0-SNAPSHOT</version>
     <name>{{ .ProjectName }}</name>
@@ -29,7 +29,7 @@
                 <configuration>
                     <archive>
                         <manifest>
-                            <mainClass>com.example.Application</mainClass>
+                            <mainClass>{{ .GroupID }}.Application</mainClass>
                         </manifest>
                     </archive>
                 </configuration>

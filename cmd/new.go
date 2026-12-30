@@ -21,6 +21,7 @@ func newNewCommand(catalog *scaffold.Catalog) *cobra.Command {
 	}
 	command.Flags().StringVarP(&templateID, "type", "t", templates.MavenCustomID, templateFlagUsage(catalog))
 	command.Flags().StringP("output", "o", ".", "项目父目录（默认为当前目录）")
+	command.Flags().StringP("group-id", "g", "", "Java 项目 GroupID / 基础包名（默认 com.zerok）")
 	return command
 }
 
@@ -29,10 +30,15 @@ func createProject(cmd *cobra.Command, catalog *scaffold.Catalog, projectName st
 	if err != nil {
 		return fmt.Errorf("读取 output 参数失败: %w", err)
 	}
+	groupID, err := cmd.Flags().GetString("group-id")
+	if err != nil {
+		return fmt.Errorf("读取 group-id 参数失败: %w", err)
+	}
 	result, err := catalog.Create(cmd.Context(), scaffold.Request{
 		TemplateID:  templateID,
 		ProjectName: projectName,
 		Destination: destination,
+		GroupID:     groupID,
 	})
 	if err != nil {
 		return err

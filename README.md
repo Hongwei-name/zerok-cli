@@ -23,7 +23,7 @@ zerok（CLI 脚手架工具）
 
 - `zerok new <project-name>` 从编译进可执行文件的内置模板生成项目，不依赖运行时工作目录中存在模板目录；
 - `--type` 选择模板，`--output` 指定已存在的父目录，默认写入当前目录；
-- 模板文件以 `.tpl` 结尾时使用 `{{ .ProjectName }}`、`{{ .ProjectSlug }}` 渲染并移除后缀，其余文件原样写入；
+- 模板文件以 `.tpl` 结尾时使用 `{{ .ProjectName }}`、`{{ .ProjectSlug }}`、`{{ .GroupID }}`、`{{ .GroupPath }}` 渲染并移除后缀；路径中的 `__group_path__` 会替换为 GroupID 对应的目录，其余文件原样写入；
 - 项目名、模板路径、输出路径冲突会在渲染阶段校验；目标已存在时拒绝覆盖，写入失败时清理本次创建的目标目录；
 - 内置 `maven-custom` 与 `monorepo-fullstack` 两套可实际构建运行的基线模板；
 - 核心生成能力位于 `internal/scaffold`，不依赖 Cobra；模板资产通过 `embed` 编译，由 `templates` 注册；
@@ -35,6 +35,7 @@ zerok（CLI 脚手架工具）
 ```powershell
 go build -o bin/zerok.exe .
 .\bin\zerok.exe new order-center
+.\bin\zerok.exe new order-center -g com.myteam.shop
 .\bin\zerok.exe new portal -t monorepo-fullstack -o D:\projects
 .\bin\zerok.exe new --help
 .\bin\zerok.exe --version
@@ -119,8 +120,10 @@ git push origin v0.1.0
 
 1. 在 `templates/<template-id>/` 下放置模板文件；目录名即 `--type` 的取值。
 2. 需要在 `templates/embed.go` 的 `go:embed` 指令中纳入新增目录，并在 `Builtins()` 注册标识、说明与根路径。
-3. 仅文件内容支持模板变量 `ProjectName`（原始项目名）与 `ProjectSlug`（转小写、非字母数字折叠为 `-`）。
-   路径按相对模板根目录原样落盘；文件以 `.tpl` 结尾时渲染并去掉该后缀，其余文件按字节复制。
+3. 文件内容支持模板变量 `ProjectName`（原始项目名）、`ProjectSlug`（转小写、非字母数字折叠为 `-`）、
+   `GroupID`（默认 `com.zerok`）与 `GroupPath`（如 `com/zerok`）。`--group-id` 只接受全小写字母和数字组成、
+   由点分隔且每段以字母开头的 Java 包名。路径中的 `__group_path__` 替换为 `GroupPath`；
+   文件以 `.tpl` 结尾时渲染并去掉该后缀，其余文件按字节复制。
 4. 模板只允许普通文件与目录。绝对路径、`..`、反斜杠、冒号、Windows 保留名称以及渲染后的路径冲突均会报错。
 5. 修改模板或生成规则后运行 `go test ./...`；涉及内置模板内容时，还应实际构建生成结果。
 

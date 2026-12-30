@@ -20,10 +20,13 @@ const (
 	executableFileMode   fs.FileMode = 0o755
 	maxProjectNameLength             = 64
 	templateFileSuffix               = ".tpl"
+	defaultGroupID                   = "com.zerok"
+	groupPathPlaceholder             = "__group_path__"
 )
 
 var (
 	projectNamePattern         = regexp.MustCompile(`^[A-Za-z0-9]+([._-][A-Za-z0-9]+)*$`)
+	groupIDPattern             = regexp.MustCompile(`^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*$`)
 	windowsReservedNamePattern = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$`)
 	nonSlugPattern             = regexp.MustCompile(`[^a-z0-9]+`)
 )
@@ -38,6 +41,8 @@ const (
 type renderData struct {
 	ProjectName string
 	ProjectSlug string
+	GroupID     string
+	GroupPath   string
 }
 
 type outputEntry struct {
@@ -52,6 +57,7 @@ type Request struct {
 	TemplateID  string
 	ProjectName string
 	Destination string
+	GroupID     string
 }
 
 // Result reports the created project path and the template that produced it.
@@ -84,7 +90,7 @@ func (catalog *Catalog) Create(ctx context.Context, request Request) (result Res
 	if err := ensureTargetAvailable(ctx, targetPath); err != nil {
 		return Result{}, err
 	}
-	data, err := buildRenderData(request.ProjectName)
+	data, err := buildRenderData(request.ProjectName, request.GroupID)
 	if err != nil {
 		return Result{}, err
 	}
@@ -172,16 +178,33 @@ func ensureTargetAvailable(ctx context.Context, targetPath string) error {
 	return nil
 }
 
-func buildRenderData(projectName string) (renderData, error) {
+func buildRenderData(projectName string, rawGroupID string) (renderData, error) {
 	slug := nonSlugPattern.ReplaceAllString(strings.ToLower(projectName), "-")
 	slug = strings.Trim(slug, "-")
 	if slug == "" {
 		return renderData{}, fmt.Errorf("项目名称 %q 无法生成模板标识", projectName)
 	}
+	groupID, err := normalizeGroupID(rawGroupID)
+	if err != nil {
+		return renderData{}, err
+	}
 	return renderData{
 		ProjectName: projectName,
 		ProjectSlug: slug,
+		GroupID:     groupID,
+		GroupPath:   strings.ReplaceAll(groupID, ".", "/"),
 	}, nil
+}
+
+func normalizeGroupID(rawGroupID string) (string, error) {
+	groupID := strings.TrimSpace(rawGroupID)
+	if groupID == "" {
+		return defaultGroupID, nil
+	}
+	if !groupIDPattern.MatchString(groupID) {
+		return "", fmt.Errorf("GroupID %q 不合法，需为全小写字母和数字并以 . 分隔（如 com.zerok）", groupID)
+	}
+	return groupID, nil
 }
 
 func buildPlan(ctx context.Context, files fs.FS, data renderData) ([]outputEntry, error) {
@@ -200,24 +223,28 @@ func buildPlan(ctx context.Context, files fs.FS, data renderData) ([]outputEntry
 		if err := validateTemplatePath(templatePath); err != nil {
 			return err
 		}
+		resolvedPath := strings.ReplaceAll(templatePath, groupPathPlaceholder, data.GroupPath)
+		if err := validateTemplatePath(resolvedPath); err != nil {
+			return err
+		}
 		info, err := entry.Info()
 		if err != nil {
 			return fmt.Errorf("读取模板条目 %q 的信息失败: %w", templatePath, err)
 		}
 		if entry.IsDir() {
-			if err := reserveOutputPath(plannedKinds, templatePath, outputDirectory); err != nil {
+			if err := reserveOutputPath(plannedKinds, resolvedPath, outputDirectory); err != nil {
 				return err
 			}
-			entries = append(entries, outputEntry{relativePath: templatePath, kind: outputDirectory})
+			entries = append(entries, outputEntry{relativePath: resolvedPath, kind: outputDirectory})
 			return nil
 		}
 		if !info.Mode().IsRegular() {
 			return fmt.Errorf("模板条目 %q 只能是目录或普通文件", templatePath)
 		}
-		outputPath := templatePath
+		outputPath := resolvedPath
 		render := strings.HasSuffix(templatePath, templateFileSuffix)
 		if render {
-			outputPath = strings.TrimSuffix(templatePath, templateFileSuffix)
+			outputPath = strings.TrimSuffix(resolvedPath, templateFileSuffix)
 			if outputPath == "" {
 				return fmt.Errorf("模板文件 %q 缺少输出文件名", templatePath)
 			}

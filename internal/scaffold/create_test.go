@@ -84,21 +84,69 @@ func TestCatalogCreateMavenCustomProject(t *testing.T) {
 		".gitignore",
 		"README.md",
 		"pom.xml",
-		"src/main/java/com/example/Application.java",
+		"src/main/java/com/zerok/Application.java",
 	}
 	actualPaths := collectGeneratedPaths(t, expectedPath)
 	if !slices.Equal(actualPaths, expectedPaths) {
 		t.Fatalf("generated files = %v, want %v", actualPaths, expectedPaths)
 	}
 	assertFileContains(t, expectedPath, "pom.xml",
+		"<groupId>com.zerok</groupId>",
 		"<artifactId>order-center</artifactId>",
 		"<name>order-center</name>",
 		"<finalName>order-center</finalName>",
+		"<mainClass>com.zerok.Application</mainClass>",
 	)
-	assertFileContains(t, expectedPath, "src/main/java/com/example/Application.java",
+	assertFileContains(t, expectedPath, "src/main/java/com/zerok/Application.java",
+		"package com.zerok;",
 		"System.out.println(\"Hello from order-center!\");",
 	)
 	assertFileContains(t, expectedPath, "README.md", "java -jar target/order-center.jar")
+}
+
+func TestCatalogCreateMavenCustomProjectWithGroupID(t *testing.T) {
+	catalog := newBuiltinCatalog(t)
+	result, err := catalog.Create(context.Background(), scaffold.Request{
+		TemplateID:  templates.MavenCustomID,
+		ProjectName: "order-center",
+		Destination: t.TempDir(),
+		GroupID:     "com.myteam.shop",
+	})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	assertFileContains(t, result.Path, "pom.xml",
+		"<groupId>com.myteam.shop</groupId>",
+		"<mainClass>com.myteam.shop.Application</mainClass>",
+	)
+	assertFileContains(t, result.Path, "src/main/java/com/myteam/shop/Application.java",
+		"package com.myteam.shop;",
+	)
+}
+
+func TestCatalogCreateRejectsInvalidGroupID(t *testing.T) {
+	catalog := newBuiltinCatalog(t)
+	for _, groupID := range []string{"Com.example", "com..example", "com.example.", "com.example_name", "com/../example"} {
+		t.Run(groupID, func(t *testing.T) {
+			destination := t.TempDir()
+			_, err := catalog.Create(context.Background(), scaffold.Request{
+				TemplateID:  templates.MavenCustomID,
+				ProjectName: "sample-app",
+				Destination: destination,
+				GroupID:     groupID,
+			})
+			if err == nil {
+				t.Fatalf("Create() accepted invalid GroupID %q", groupID)
+			}
+			entries, readErr := os.ReadDir(destination)
+			if readErr != nil {
+				t.Fatalf("read destination: %v", readErr)
+			}
+			if len(entries) != 0 {
+				t.Errorf("destination entry count = %d, want 0", len(entries))
+			}
+		})
+	}
 }
 
 func TestCatalogCreateMonorepoFullstackProject(t *testing.T) {

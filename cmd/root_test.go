@@ -117,12 +117,29 @@ func TestExecuteNewHelpListsFlagsAndTemplates(t *testing.T) {
 	for _, fragment := range []string{
 		"--type",
 		"--output",
+		"--group-id",
 		"maven-custom",
 		"monorepo-fullstack",
 	} {
 		if !strings.Contains(stdout, fragment) {
 			t.Errorf("help output does not contain %q: %q", fragment, stdout)
 		}
+	}
+}
+
+func TestExecuteNewUsesProvidedGroupID(t *testing.T) {
+	destination := t.TempDir()
+	exitCode, _, stderr := executeForTest(t,
+		"new", "sample-app", "-g", "org.example.team", "-o", destination)
+	if exitCode != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr = %q", exitCode, stderr)
+	}
+	projectPath := filepath.Join(destination, "sample-app")
+	if pom := readFileForTest(t, filepath.Join(projectPath, "pom.xml")); !strings.Contains(pom, "<groupId>org.example.team</groupId>") {
+		t.Errorf("generated pom.xml does not contain the provided GroupID")
+	}
+	if _, err := os.Stat(filepath.Join(projectPath, "src", "main", "java", "org", "example", "team", "Application.java")); err != nil {
+		t.Errorf("generated Java source path: %v", err)
 	}
 }
 
