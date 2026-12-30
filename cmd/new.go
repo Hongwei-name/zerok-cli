@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Hongwei-name/zerok-cli/internal/envdetect"
 	"github.com/Hongwei-name/zerok-cli/internal/scaffold"
 	"github.com/Hongwei-name/zerok-cli/templates"
 	"github.com/spf13/cobra"
@@ -22,6 +23,8 @@ func newNewCommand(catalog *scaffold.Catalog) *cobra.Command {
 	command.Flags().StringVarP(&templateID, "type", "t", templates.MavenCustomID, templateFlagUsage(catalog))
 	command.Flags().StringP("output", "o", ".", "项目父目录（默认为当前目录）")
 	command.Flags().StringP("group-id", "g", "", "Java 项目 GroupID / 基础包名（默认 com.zerok）")
+	command.Flags().StringP("java-version", "j", "", "Java 目标版本（未指定且在终端运行时交互选择）")
+	command.Flags().StringP("frontend", "f", "", "前端框架（仅 monorepo-fullstack 生效，未指定时交互选择）")
 	return command
 }
 
@@ -34,6 +37,31 @@ func createProject(cmd *cobra.Command, catalog *scaffold.Catalog, projectName st
 	if err != nil {
 		return fmt.Errorf("读取 group-id 参数失败: %w", err)
 	}
+	javaVersion, err := cmd.Flags().GetString("java-version")
+	if err != nil {
+		return fmt.Errorf("读取 java-version 参数失败: %w", err)
+	}
+	frontend, err := cmd.Flags().GetString("frontend")
+	if err != nil {
+		return fmt.Errorf("读取 frontend 参数失败: %w", err)
+	}
+
+	env := envdetect.Detect()
+	if javaVersion == "" && isInteractiveTerminal() && (templateID == templates.MavenCustomID || templateID == templates.SpringBootCustomID) {
+		picked, err := promptJavaVersion(env.JavaVersion)
+		if err != nil {
+			return err
+		}
+		javaVersion = picked
+	}
+	if frontend == "" && isInteractiveTerminal() && templateID == templates.MonorepoFullstackID {
+		picked, err := promptFrontendFramework(env)
+		if err != nil {
+			return err
+		}
+		frontend = picked
+	}
+
 	result, err := catalog.Create(cmd.Context(), scaffold.Request{
 		TemplateID:  templateID,
 		ProjectName: projectName,
