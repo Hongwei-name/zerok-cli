@@ -92,6 +92,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v8.0.2
         with:
           path: dist
@@ -114,3 +117,43 @@ jobs:
             --latest \
             --title "zerok ${GITHUB_REF_NAME}" \
             --generate-notes
+      - name: Sync tag and Release to Gitee
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_OWNER: chwmwh
+          GITEE_REPO: zerok-cli
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GITEE_TOKEN}" ]; then
+            echo "未配置 GITEE_TOKEN，跳过 Gitee 同步"
+            exit 0
+          fi
+
+          # 1. 推送当前 Tag 到 Gitee（确保创建 Release 时 Tag 已存在）
+          git remote add gitee "https://oauth2:${GITEE_TOKEN}@gitee.com/${GITEE_OWNER}/${GITEE_REPO}.git" || \
+            git remote set-url gitee "https://oauth2:${GITEE_TOKEN}@gitee.com/${GITEE_OWNER}/${GITEE_REPO}.git"
+          git push gitee "refs/tags/${TAG}" --force
+
+          # 2. 创建 Gitee Release，若已存在则获取其 ID
+          CREATE_RESP=$(curl -sS -X POST "https://gitee.com/api/v5/repos/${GITEE_OWNER}/${GITEE_REPO}/releases" \
+            -H "Content-Type: application/json" \
+            -d "{\"access_token\":\"${GITEE_TOKEN}\",\"tag_name\":\"${TAG}\",\"name\":\"zerok ${TAG}\",\"body\":\"Synced from GitHub ${TAG}\",\"target_commitish\":\"${TAG}\"}")
+          RELEASE_ID=$(echo "${CREATE_RESP}" | jq -r '.id // empty')
+          if [ -z "${RELEASE_ID}" ]; then
+            RELEASE_ID=$(curl -sS "https://gitee.com/api/v5/repos/${GITEE_OWNER}/${GITEE_REPO}/releases/tags/${TAG}?access_token=${GITEE_TOKEN}" | jq -r '.id // empty')
+          fi
+          if [ -z "${RELEASE_ID}" ]; then
+            echo "获取 Gitee Release ID 失败: ${CREATE_RESP}" >&2
+            exit 1
+          fi
+
+          # 3. 上传所有构建产物与 checksums.txt
+          for file in dist/zerok_* dist/checksums.txt; do
+            [ -f "$file" ] || continue
+            echo "上传到 Gitee Release (${RELEASE_ID}): ${file}"
+            curl -fsS -X POST "https://gitee.com/api/v5/repos/${GITEE_OWNER}/${GITEE_REPO}/releases/${RELEASE_ID}/attach_files" \
+              -F "access_token=${GITEE_TOKEN}" \
+              -F "file=@${file}" > /dev/null
+          done
+
