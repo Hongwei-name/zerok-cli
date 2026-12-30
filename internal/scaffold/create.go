@@ -29,6 +29,7 @@ var (
 	groupIDPattern             = regexp.MustCompile(`^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*$`)
 	windowsReservedNamePattern = regexp.MustCompile(`(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$`)
 	nonSlugPattern             = regexp.MustCompile(`[^a-z0-9]+`)
+	utf8BOM                    = []byte{0xEF, 0xBB, 0xBF}
 )
 
 type outputKind uint8
@@ -350,7 +351,11 @@ func applyPlan(ctx context.Context, root string, entries []outputEntry) error {
 		if err := os.MkdirAll(filepath.Dir(outputPath), directoryMode); err != nil {
 			return fmt.Errorf("创建目录 %s 失败: %w", filepath.Dir(outputPath), err)
 		}
-		if err := os.WriteFile(outputPath, entry.content, entry.mode); err != nil {
+		content := entry.content
+		if strings.EqualFold(filepath.Ext(outputPath), ".md") && !bytes.HasPrefix(content, utf8BOM) {
+			content = append(append([]byte{}, utf8BOM...), content...)
+		}
+		if err := os.WriteFile(outputPath, content, entry.mode); err != nil {
 			return fmt.Errorf("写入文件 %s 失败: %w", outputPath, err)
 		}
 	}
