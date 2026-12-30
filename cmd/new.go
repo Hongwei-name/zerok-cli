@@ -54,12 +54,12 @@ func createProject(cmd *cobra.Command, catalog *scaffold.Catalog, projectName st
 		}
 		javaVersion = picked
 	}
-	if frontend == "" && isInteractiveTerminal() && templateID == templates.MonorepoFullstackID {
-		picked, err := promptFrontendFramework(env)
+	if javaVersion == "" && isInteractiveTerminal() && (templateID == templates.MavenCustomID || templateID == templates.SpringBootCustomID || templateID == templates.MonorepoFullstackID) {
+		picked, err := promptJavaVersion(env.JavaVersion)
 		if err != nil {
 			return err
 		}
-		frontend = picked
+		javaVersion = picked
 	}
 
 	result, err := catalog.Create(cmd.Context(), scaffold.Request{
