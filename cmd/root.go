@@ -31,6 +31,7 @@ func NewRootCommand(catalog *scaffold.Catalog) (*cobra.Command, error) {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
+	root.AddCommand(newListCommand(catalog))
 	root.AddCommand(newNewCommand(catalog))
 	root.AddCommand(newUpdateCommand())
 	return root, nil
@@ -70,5 +71,11 @@ func rootDescription(catalog *scaffold.Catalog) string {
 	for _, templateInfo := range catalog.Templates() {
 		fmt.Fprintf(&description, "  %-20s %s\n", templateInfo.ID, templateInfo.Summary)
 	}
+	description.WriteString("\n常用示例：\n")
+	description.WriteString("  zerok list                                      查看所有内置模板\n")
+	description.WriteString("  zerok new demo-app                              使用默认模板创建项目\n")
+	description.WriteString("  zerok new demo-app -t springboot-custom         交互式创建 Spring Boot 项目\n")
+	description.WriteString("  zerok new demo-app -g com.myteam.demo           指定 Java 基础包名\n")
+	description.WriteString("  zerok update                                    检查并更新到最新版本\n")
 	return description.String()
 }
