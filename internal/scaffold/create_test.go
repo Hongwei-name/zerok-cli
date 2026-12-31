@@ -156,6 +156,7 @@ func TestCatalogCreateMonorepoFullstackProject(t *testing.T) {
 		TemplateID:  templates.MonorepoFullstackID,
 		ProjectName: "Order.Center",
 		Destination: destination,
+		Frontend:    "static",
 	})
 	if err != nil {
 		t.Fatalf("Create() error = %v", err)
@@ -163,8 +164,13 @@ func TestCatalogCreateMonorepoFullstackProject(t *testing.T) {
 	expectedPaths := []string{
 		".gitignore",
 		"README.md",
+		"backend/.gitignore",
+		"backend/AGENTS.md",
+		"backend/README.md",
 		"backend/pom.xml",
-		"backend/src/main/java/com/example/workspace/ApiServer.java",
+		"backend/src/main/java/com/zerok/Application.java",
+		"backend/src/main/java/com/zerok/HealthController.java",
+		"backend/src/main/resources/application.yml",
 		"frontend/package.json",
 		"frontend/public/app.js",
 		"frontend/public/index.html",
@@ -179,9 +185,10 @@ func TestCatalogCreateMonorepoFullstackProject(t *testing.T) {
 		"<artifactId>order-center-backend</artifactId>",
 		"<name>Order.Center Backend</name>",
 		"<finalName>order-center-backend</finalName>",
+		"<artifactId>spring-boot-starter-parent</artifactId>",
 	)
-	assertFileContains(t, result.Path, "backend/src/main/java/com/example/workspace/ApiServer.java",
-		"PROJECT_NAME = \"Order.Center\";",
+	assertFileContains(t, result.Path, "backend/src/main/java/com/zerok/HealthController.java",
+		"\"/api/health\"", "new HealthVO(\"ok\", \"Order.Center\")",
 	)
 	assertFileContains(t, result.Path, "frontend/package.json",
 		"\"name\": \"order-center-frontend\"",

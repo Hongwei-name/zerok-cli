@@ -1,5 +1,5 @@
 {
-  "name": "react-temp",
+  "name": "{{ .ProjectSlug }}-frontend",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -23,5 +23,8 @@
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
     "vite": "^8.4.5"
+  },
+  "engines": {
+    "node": "^22.18.0 || >=24.12.0"
   }
 }

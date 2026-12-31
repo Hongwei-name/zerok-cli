@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/Hongwei-name/zerok-cli/internal/envdetect"
@@ -47,12 +48,12 @@ func createProject(cmd *cobra.Command, catalog *scaffold.Catalog, projectName st
 	}
 
 	env := envdetect.Detect()
-	if javaVersion == "" && isInteractiveTerminal() && (templateID == templates.MavenCustomID || templateID == templates.SpringBootCustomID) {
-		picked, err := promptJavaVersion(env.JavaVersion)
+	if frontend == "" && templateID == templates.MonorepoFullstackID && isInteractiveTerminal() {
+		picked, err := promptFrontendFramework()
 		if err != nil {
 			return err
 		}
-		javaVersion = picked
+		frontend = picked
 	}
 	if javaVersion == "" && isInteractiveTerminal() && (templateID == templates.MavenCustomID || templateID == templates.SpringBootCustomID || templateID == templates.MonorepoFullstackID) {
 		picked, err := promptJavaVersion(env.JavaVersion)
@@ -81,11 +82,35 @@ func createProject(cmd *cobra.Command, catalog *scaffold.Catalog, projectName st
 	if err != nil {
 		return fmt.Errorf("输出创建结果失败: %w", err)
 	}
-	if templateID == templates.MonorepoFullstackID && frontend != "" {
-		_, err = fmt.Fprintf(cmd.OutOrStdout(), "提示：当前前端框架 %s 仍生成静态 Node 基线，运行需 Node 18+。\n", frontend)
+	if templateID == templates.SpringBootCustomID || templateID == templates.MonorepoFullstackID {
+		if err := warnBuildJDK(cmd, env.JavaVersion, result.JavaVersion); err != nil {
+			return err
+		}
+	}
+	if templateID == templates.MonorepoFullstackID {
+		message := "前端：" + result.Frontend
+		if frontend == "vue-ts" || frontend == "react-ts" {
+			message += "（旧参数 " + frontend + " 继续使用静态 Node 基线）"
+		}
+		_, err = fmt.Fprintln(cmd.OutOrStdout(), message)
 		if err != nil {
 			return fmt.Errorf("输出提示信息失败: %w", err)
 		}
+	}
+	return nil
+}
+
+func warnBuildJDK(cmd *cobra.Command, detected, target string) error {
+	localVersion, localErr := strconv.Atoi(detected)
+	targetVersion, targetErr := strconv.Atoi(target)
+	if localErr != nil || targetErr != nil || localVersion >= targetVersion {
+		return nil
+	}
+	_, err := fmt.Fprintf(cmd.ErrOrStderr(),
+		"检测到当前 Java %s，项目目标为 Java %s。构建前请设置 JAVA_HOME 和 PATH，并用 mvn -version 确认 Maven 使用 JDK %s 或更高版本。\n",
+		detected, target, target)
+	if err != nil {
+		return fmt.Errorf("输出 JDK 提示失败: %w", err)
 	}
 	return nil
 }

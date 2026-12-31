@@ -65,8 +65,8 @@ func TestExecuteNewSelectsMonorepoTemplate(t *testing.T) {
 	if exitCode != 0 {
 		t.Fatalf("exit code = %d, want 0; stderr = %q", exitCode, stderr)
 	}
-	if stderr != "" {
-		t.Errorf("stderr = %q, want empty", stderr)
+	if stderr != "" && !strings.Contains(stderr, "项目目标为 Java 17") {
+		t.Errorf("unexpected stderr: %q", stderr)
 	}
 	if !strings.Contains(stdout, "monorepo-fullstack") {
 		t.Errorf("stdout does not name the selected template: %q", stdout)

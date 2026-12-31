@@ -20,10 +20,12 @@ var templateIDPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // Definition describes a template source supplied to a Catalog.
 type Definition struct {
-	ID      string
-	Summary string
-	Files   fs.FS
-	Root    string
+	ID          string
+	Summary     string
+	Files       fs.FS
+	Root        string
+	Frontends   fs.FS
+	BackendRoot string
 }
 
 // TemplateInfo is the public metadata used to list registered templates.
@@ -33,9 +35,11 @@ type TemplateInfo struct {
 }
 
 type preparedDefinition struct {
-	id      string
-	summary string
-	files   fs.FS
+	id        string
+	summary   string
+	files     fs.FS
+	frontends fs.FS
+	backend   fs.FS
 }
 
 // Catalog holds the registered templates and provides project creation.
@@ -104,9 +108,18 @@ func prepareDefinition(definition Definition) (preparedDefinition, error) {
 	if !info.IsDir() {
 		return preparedDefinition{}, fmt.Errorf("模板 %q 的根路径不是目录", definition.ID)
 	}
+	var backend fs.FS
+	if definition.BackendRoot != "" {
+		backend, err = fs.Sub(definition.Files, definition.BackendRoot)
+		if err != nil {
+			return preparedDefinition{}, fmt.Errorf("打开模板 %q 的后端失败: %w", definition.ID, err)
+		}
+	}
 	return preparedDefinition{
-		id:      definition.ID,
-		summary: summary,
-		files:   files,
+		id:        definition.ID,
+		summary:   summary,
+		files:     files,
+		frontends: definition.Frontends,
+		backend:   backend,
 	}, nil
 }

@@ -15,7 +15,7 @@
 | --- | --- | --- |
 | **Java (JDK)** | `17` / `21` / `25` | 避免默认指向 Java 8，否则运行 JAR 会报 `UnsupportedClassVersionError` |
 | **Maven** | `3.8+` | 用于构建 Java 后端与全栈后端模块 |
-| **Node.js** | `18+` | `monorepo-fullstack` 前端代理依赖 Node 18 原生内置的 `fetch` |
+| **Node.js** | `22.18+`（22 系列）或 `24.12+` | Vue、React、uni-app 构建；静态前端需要 Node 18+ |
 
 ---
 
@@ -85,26 +85,19 @@ zerok new my-fullstack -t monorepo-fullstack -o ./workspace -j 17
 | --- | --- | --- |
 | `maven-custom` | 基础 Maven Java 项目 | 支持动态写入 Java 版本，开箱即打包运行 |
 | `springboot-custom` | Spring Boot 后端服务项目 | 默认启动端口 `8080`；当前未预置首页 `/` 路由（直接访问 `/` 会返回 `404`） |
-| `monorepo-fullstack` | 后端（Java）+ 前端（Node.js 18+）全栈仓库 | 后端健康检查与前端 `/api` 代理均开箱可用 |
+| `monorepo-fullstack` | Spring Boot 后端 + Vue、React、uni-app 或静态 Node 前端 | 复用 `springboot-custom`，保留 `/api/health` 和前端代理 |
 
-> **关于 `--frontend` 参数**：目前 `vue-ts`、`vue`、`react-ts`、`uniapp` 已纳入参数白名单校验，但现阶段仍统一生成静态 Node.js 18+ 前端基线（CLI 会在创建时给出提示），独立框架骨架将在后续版本逐步拆分。
+使用 `--frontend vue`、`--frontend react` 或 `--frontend uniapp` 选择前端。默认生成 Vue。
+`--frontend static` 保留原静态 Node 前端，旧参数 `vue-ts`、`react-ts` 继续生成静态前端并提示。
 
-### 3. 运行生成的项目
-
-以 `monorepo-fullstack` 为例：
+两个 Spring Boot 模板使用同一 Spring Boot 版本，支持 CLI 的 Java 17、21 和 25 目标。
+`-j` 设置项目编译目标。构建前用 `mvn -version` 确认 Maven 使用的 JDK 至少达到项目目标版本。
 
 ```bash
-cd my-fullstack
-
-# 构建并启动后端
-cd backend
-mvn clean package
-java -jar target/*.jar
-
-# 另开一个终端启动前端（需要 Node.js 18+）
-cd my-fullstack/frontend
-node server.js
+zerok new my-fullstack -t monorepo-fullstack -j 17 --frontend react
 ```
+
+进入生成项目后，按项目 README 启动后端和前端。uni-app 验证目标为 H5 和微信小程序。
 
 ---
 
@@ -115,7 +108,7 @@ node server.js
 | `zerok --version` | 查看当前 CLI 版本 |
 | `zerok update` | 检查并自动下载更新至最新正式版（旧版本会备份为 `.old`） |
 | `zerok new <name>` | 创建新项目 |
-| `-t, --template` | 指定模板（`maven-custom` / `springboot-custom` / `monorepo-fullstack`） |
+| `-t, --type` | 指定模板（`maven-custom` / `springboot-custom` / `monorepo-fullstack`） |
 | `-o, --output` | 指定项目输出目录 |
 | `-j, --java-version` | 指定 Java 编译目标版本（白名单：`17` / `21` / `25`，非法值将返回退出码 `1`） |
 

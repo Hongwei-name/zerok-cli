@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/Hongwei-name/zerok-cli/internal/envdetect"
 	"github.com/charmbracelet/huh"
 	"github.com/mattn/go-isatty"
 )
@@ -45,23 +44,17 @@ func buildJavaOption(version string, detected string) huh.Option[string] {
 	return huh.NewOption(label, version)
 }
 
-func promptFrontendFramework(env envdetect.EnvInfo) (string, error) {
-	viteHint := envdetect.RecommendViteVersion(env.NodeVersion)
-	desc := fmt.Sprintf("推荐 Vite %s", viteHint)
-	if env.NodeVersion != "" {
-		desc = fmt.Sprintf("检测到 Node %s，将适配 Vite %s", env.NodeVersion, viteHint)
-	}
-	selected := "vue-ts"
+func promptFrontendFramework() (string, error) {
+	selected := "vue"
 	form := huh.NewForm(
 		huh.NewGroup(
 			huh.NewSelect[string]().
 				Title("选择前端框架").
-				Description(desc).
 				Options(
-					huh.NewOption("Vue 3 + TypeScript + Vite", "vue-ts"),
 					huh.NewOption("Vue 3 + JavaScript + Vite", "vue"),
-					huh.NewOption("React + TypeScript + Vite", "react-ts"),
+					huh.NewOption("React + JSX + Vite", "react"),
 					huh.NewOption("uni-app (Vue 3)", "uniapp"),
+					huh.NewOption("静态 Node 前端", "static"),
 				).
 				Value(&selected),
 		),

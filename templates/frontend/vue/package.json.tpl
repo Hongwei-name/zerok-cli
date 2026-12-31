@@ -1,5 +1,5 @@
 {
-  "name": "vue-temp",
+  "name": "{{ .ProjectSlug }}-frontend",
   "version": "0.0.0",
   "private": true,
   "type": "module",

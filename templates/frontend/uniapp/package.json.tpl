@@ -1,5 +1,5 @@
 {
-  "name": "uni-preset-vue",
+  "name": "{{ .ProjectSlug }}-frontend",
   "version": "0.0.0",
   "scripts": {
     "dev:custom": "uni -p",
@@ -64,5 +64,8 @@
     "@vue/runtime-core": "^3.4.21",
     "rollup": "4.14.3",
     "vite": "5.2.8"
+  },
+  "engines": {
+    "node": "^22.18.0 || >=24.12.0"
   }
 }

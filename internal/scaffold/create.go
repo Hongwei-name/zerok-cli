@@ -22,7 +22,7 @@ const (
 	templateFileSuffix               = ".tpl"
 	defaultGroupID                   = "com.zerok"
 	defaultJavaVersion               = "17"
-	defaultFrontend                  = "vue-ts"
+	defaultFrontend                  = "vue"
 	groupPathPlaceholder             = "__group_path__"
 )
 
@@ -41,7 +41,9 @@ var (
 		"vue-ts":   {},
 		"vue":      {},
 		"react-ts": {},
+		"react":    {},
 		"uniapp":   {},
+		"static":   {},
 	}
 )
 
@@ -53,12 +55,13 @@ const (
 )
 
 type renderData struct {
-	ProjectName string
-	ProjectSlug string
-	GroupID     string
-	GroupPath   string
-	JavaVersion string
-	Frontend    string
+	ProjectName      string
+	ProjectSlug      string
+	GroupID          string
+	GroupPath        string
+	JavaVersion      string
+	Frontend         string
+	FullstackBackend bool
 }
 
 type outputEntry struct {
@@ -83,6 +86,8 @@ type Result struct {
 	TemplateID  string
 	ProjectName string
 	Path        string
+	Frontend    string
+	JavaVersion string
 }
 
 // Create renders the selected template and writes it to a new project directory.
@@ -116,6 +121,18 @@ func (catalog *Catalog) Create(ctx context.Context, request Request) (result Res
 	if err != nil {
 		return Result{}, err
 	}
+	if definition.backend != nil {
+		entries, err = appendBackend(ctx, definition.backend, entries, data)
+		if err != nil {
+			return Result{}, err
+		}
+	}
+	if definition.frontends != nil && data.Frontend != "static" {
+		entries, err = replaceFrontend(ctx, definition.frontends, entries, data)
+		if err != nil {
+			return Result{}, err
+		}
+	}
 	if err := os.Mkdir(targetPath, directoryMode); err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			return Result{}, fmt.Errorf("%w: %s", ErrTargetExists, targetPath)
@@ -140,7 +157,46 @@ func (catalog *Catalog) Create(ctx context.Context, request Request) (result Res
 		TemplateID:  definition.id,
 		ProjectName: request.ProjectName,
 		Path:        targetPath,
+		Frontend:    data.Frontend,
+		JavaVersion: data.JavaVersion,
 	}, nil
+}
+
+func appendBackend(ctx context.Context, files fs.FS, entries []outputEntry, data renderData) ([]outputEntry, error) {
+	data.ProjectSlug += "-backend"
+	data.ProjectName += " Backend"
+	data.FullstackBackend = true
+	backendEntries, err := buildPlan(ctx, files, data)
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range backendEntries {
+		entry.relativePath = path.Join("backend", entry.relativePath)
+		entries = append(entries, entry)
+	}
+	return entries, nil
+}
+
+func replaceFrontend(ctx context.Context, files fs.FS, entries []outputEntry, data renderData) ([]outputEntry, error) {
+	frontend, err := fs.Sub(files, path.Join("frontend", data.Frontend))
+	if err != nil {
+		return nil, fmt.Errorf("打开前端模板 %q 失败: %w", data.Frontend, err)
+	}
+	frontendEntries, err := buildPlan(ctx, frontend, data)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]outputEntry, 0, len(entries)+len(frontendEntries))
+	for _, entry := range entries {
+		if !strings.HasPrefix(entry.relativePath, "frontend/") {
+			result = append(result, entry)
+		}
+	}
+	for _, entry := range frontendEntries {
+		entry.relativePath = path.Join("frontend", entry.relativePath)
+		result = append(result, entry)
+	}
+	return result, nil
 }
 
 func validateProjectName(projectName string) error {
@@ -251,7 +307,10 @@ func normalizeFrontend(rawFrontend string) (string, error) {
 		return defaultFrontend, nil
 	}
 	if _, ok := supportedFrontends[frontend]; !ok {
-		return "", fmt.Errorf("不支持的前端框架 %q，可选值：vue-ts、vue、react-ts、uniapp", frontend)
+		return "", fmt.Errorf("不支持的前端框架 %q，可选值：vue、react、uniapp、static", frontend)
+	}
+	if frontend == "vue-ts" || frontend == "react-ts" {
+		return "static", nil
 	}
 	return frontend, nil
 }
